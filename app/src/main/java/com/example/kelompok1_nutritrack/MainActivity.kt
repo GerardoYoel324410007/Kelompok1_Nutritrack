@@ -10,10 +10,17 @@ import androidx.compose.material3.lightColorScheme
 private val NutriTrackColorScheme = lightColorScheme(
     primary = StitchColors.Primary,
     onPrimary = StitchColors.OnPrimary,
-    secondary = StitchColors.Secondary,
-    tertiary = StitchColors.Tertiary,
-    background = StitchColors.Surface,
+    primaryContainer = StitchColors.PrimarySoft,
+    onPrimaryContainer = StitchColors.PrimaryDark,
+    secondary = StitchColors.TextTertiary,
+    tertiary = StitchColors.Warning,
+    background = StitchColors.Background,
+    onBackground = StitchColors.TextPrimary,
     surface = StitchColors.Surface,
+    onSurface = StitchColors.TextPrimary,
+    onSurfaceVariant = StitchColors.TextSecondary,
+    outline = StitchColors.BorderStrong,
+    outlineVariant = StitchColors.Border,
     error = StitchColors.Error,
 )
 

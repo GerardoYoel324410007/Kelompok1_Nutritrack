@@ -28,12 +28,23 @@ private fun currentTimeLabel(): String {
     return "${DateFormat.format("HH:mm", millis)} WIB"
 }
 
+/**
+ * Satu komponen dalam satu kali makan.
+ * Contoh "Nasi Pecel" = Karbohidrat 100 g + Protein Nabati 50 g + Sayur-sayuran 100 g
+ */
+data class FoodComponent(
+    val group: FoodGroup,
+    val grams: Double,      // berat dalam gram
+)
+
 data class FoodRecord(
     val id: Long = nextId(),
-    val mealTime: MealTime,      // 1. Waktu makan
-    val foodName: String,        // 2. Nama makanan
-    val foodGroup: FoodGroup,    // 3. Kelompok makanan
-    val portion: Double,         // 4. Jumlah porsi sederhana (Numerik)
-    val notes: String,           // 5. Catatan
+    val mealTime: MealTime,                 // 1. Waktu makan
+    val foodName: String,                   // 2. Nama makanan / menu
+    val components: List<FoodComponent>,    // 3 + 4. Kelompok makanan beserta beratnya (bisa lebih dari satu)
+    val notes: String,                      // 5. Catatan
     val timestamp: String = currentTimeLabel(),
-)
+) {
+    val totalGrams: Double
+        get() = components.sumOf { it.grams }
+}

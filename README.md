@@ -20,22 +20,24 @@ NutriTrack hadir sebagai sarana **refleksi diri dan edukasi gizi harian sederhan
 ## ✨ 3. Fitur Utama (UTS)
 1. **Form Input Makanan (5 Elemen Input)**:
    - Pilih Waktu Makan (*Chip Picker*: Sarapan, Makan Siang, Makan Malam, Camilan).
-   - Input Nama Makanan (*OutlinedTextField*).
-   - Pilih Kelompok Pangan (*FilterChip*: Karbohidrat, Protein Hewani, Protein Nabati, Sayur-sayuran, Buah-buahan).
-   - Input Jumlah Porsi Numerik (*Stepper -/+ & OutlinedTextField*).
+   - Input Nama Makanan / Menu (*OutlinedTextField*).
+   - Pilih Kelompok Pangan, **boleh lebih dari satu** untuk makanan campuran seperti nasi pecel atau soto (*Chip multi-pilih*: Karbohidrat, Protein Hewani, Protein Nabati, Sayur-sayuran, Buah-buahan).
+   - Input Berat Numerik dalam **gram per kelompok** yang dipilih (*Stepper −/+ 50 g & TextField* di tiap baris), lengkap dengan total berat dan **patokan berat ukuran rumah tangga** (mis. 1 centong nasi ≈ 100 g, 1 butir telur ≈ 55 g), mengacu pada Daftar Bahan Makanan Penukar – Pedoman Gizi Seimbang Kemenkes RI.
    - Catatan Opsional (*OutlinedTextField*).
 2. **Ringkasan Gizi Harian (*Daily Summary Card*)**:
    - Total Catatan Makanan.
    - Perhitungan Kelompok Pangan Unik (Target minimal 3 dari 5 jenis pangan).
-   - Total Porsi Terakumulasi.
+   - Total Berat Terakumulasi (gram).
    - Status Indicator Badge (`Belum Bervariasi` vs `Cukup Bervariasi`).
    - Tips Edukatif Otomatis.
+   - Indikator *Isi Piringku* (5 kelompok, tercentang bila sudah dikonsumsi).
+   - **Rincian per Kelompok Pangan**: bar berwarna berisi total gram, jumlah catatan, dan persentase berat tiap kelompok.
 3. **Riwayat Makan Hari Ini (*LazyColumn History List*)**:
    - Menampilkan daftar makanan secara terurut dari yang terbaru (*reverse order*).
-   - Badge kelompok pangan dan porsi.
+   - Chip tiap komponen beserta beratnya (contoh: 🍚 Karbo 100 g · 🥜 Nabati 50 g · 🥦 Sayur 100 g) dan total berat per catatan.
    - Tombol hapus catatan harian.
 4. **Validasi Input & Penanganan Error**:
-   - Peringatan warna merah saat nama makanan kosong, porsi bernilai huruf, atau porsi <= 0.
+   - Peringatan warna merah saat nama makanan kosong, tidak ada kelompok yang dipilih, berat bernilai huruf, berat <= 0, atau lebih dari 1000 g. Kotak berat yang salah ikut ditandai merah.
 5. **Aksi Reset Form**:
    - Mengembalikan seluruh input form ke kondisi default secara cepat.
 
@@ -45,24 +47,34 @@ NutriTrack hadir sebagai sarana **refleksi diri dan edukasi gizi harian sederhan
 
 ### Model Data (`FoodRecord.kt`)
 ```kotlin
+data class FoodComponent(
+    val group: FoodGroup,        // Enum: KARBOHIDRAT, PROTEIN_HEWANI, PROTEIN_NABATI, SAYURAN, BUAH
+    val grams: Double,           // Berat dalam gram (contoh: 100, 150)
+)
+
 data class FoodRecord(
     val id: Long = nextId(),
-    val mealTime: MealTime,      // Enum: SARAPAN, MAKAN_SIANG, MAKAN_MALAM, CAMILAN
-    val foodName: String,        // String nama makanan
-    val foodGroup: FoodGroup,    // Enum: KARBOHIDRAT, PROTEIN_HEWANI, PROTEIN_NABATI, SAYURAN, BUAH
-    val portion: Double,         // Numerik porsi (contoh: 1.0, 1.5)
-    val notes: String,           // Catatan opsional
-    val timestamp: String        // Waktu pencatatan
-)
+    val mealTime: MealTime,                // Enum: SARAPAN, MAKAN_SIANG, MAKAN_MALAM, CAMILAN
+    val foodName: String,                  // Nama makanan / menu, contoh "Nasi Pecel"
+    val components: List<FoodComponent>,   // Satu kali makan bisa berisi beberapa kelompok pangan
+    val notes: String,                     // Catatan opsional
+    val timestamp: String                  // Waktu pencatatan
+) {
+    val totalGrams: Double get() = components.sumOf { it.grams }
+}
 ```
+
+Contoh: *Nasi Pecel* = Karbohidrat 100 g + Protein Nabati 50 g + Sayur-sayuran 100 g → 1 catatan, 3 kelompok, total 250 g.
 
 ### Aturan Validasi Input (`NutriTrackLogic.kt`)
 - **Nama Makanan**: Tidak boleh kosong atau hanya berisi spasi.
-- **Jumlah Porsi**:
+- **Kelompok Makanan**: Minimal 1 kelompok dipilih.
+- **Berat (gram)** (dicek untuk setiap kelompok yang dipilih):
   - Wajib diisi.
-  - Harus berupa angka desimal/numerik yang valid (misal `1.0` atau `1,5`).
-  - Harus lebih besar dari `0.0`.
-  - Batas porsi maksimal wajar: `10.0` porsi.
+  - Harus berupa angka yang valid (misal `100`, `150` atau `152,5`).
+  - Harus lebih besar dari `0` gram.
+  - Batas berat maksimal wajar: `1000` gram per kelompok.
+  - Tombol − / + mengubah berat 50 g sekali tekan (berhenti di 50 g dan 1000 g).
 
 ---
 
@@ -78,14 +90,16 @@ data class FoodRecord(
 
 ## 🧪 6. Ringkasan Hasil Pengujian Manual
 Telah dilakukan 8 skenario pengujian manual utama (dokumen lengkap dapat dilihat di [`docs/test-cases.md`](docs/test-cases.md)):
-- ✅ **TC-01**: Tampilan awal (Empty State & metrik nol) - **PASS**
-- ✅ **TC-02**: Penambahan data valid - **PASS**
+- ⏳ **TC-01**: Tampilan awal (Empty State & metrik nol) - *perlu diuji ulang*
+- ⏳ **TC-02**: Penambahan data valid - *perlu diuji ulang*
 - ✅ **TC-03**: Validasi nama makanan kosong - **PASS**
-- ✅ **TC-04**: Validasi porsi diisi karakter huruf - **PASS**
-- ✅ **TC-05**: Validasi porsi bernilai negatif/nol - **PASS**
-- ✅ **TC-06**: Peningkatan status keragaman saat mencapai 3 kelompok pangan - **PASS**
-- ✅ **TC-07**: Perhitungan akumulasi porsi & penghapusan riwayat - **PASS**
-- ✅ **TC-08**: Fungsi tombol reset form - **PASS**
+- ⏳ **TC-04**: Validasi berat diisi karakter huruf - *perlu diuji ulang*
+- ⏳ **TC-05**: Tombol takaran berat (− / + 50 g) per kelompok - *perlu diuji ulang*
+- ⏳ **TC-06**: Peningkatan status keragaman saat mencapai 3 kelompok pangan - *perlu diuji ulang*
+- ⏳ **TC-07**: Perhitungan akumulasi berat (gram) & penghapusan riwayat - *perlu diuji ulang*
+- ⏳ **TC-08**: Fungsi tombol reset form - *perlu diuji ulang*
+- ⏳ **TC-09**: Validasi tidak memilih kelompok makanan - *perlu diuji ulang*
+- ⏳ **TC-10**: Satu catatan makanan campuran (multi-kelompok) - *perlu diuji ulang*
 
 ---
 

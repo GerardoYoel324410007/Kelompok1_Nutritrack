@@ -1,26 +1,40 @@
 package com.example.kelompok1_nutritrack.data.repository
 
 import android.util.Log
+import com.example.kelompok1_nutritrack.data.local.FoodRecordDao
 import com.example.kelompok1_nutritrack.data.local.FoodRecordEntity
+import com.example.kelompok1_nutritrack.data.local.SqliteFoodRecordDao
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
-import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
-class FoodRepository {
+/**
+ * Repository Hybrid Offline-First:
+ * 1. SQLite Lokal (FoodRecordDao / SqliteFoodRecordDao) menjadi Single Source of Truth
+ *    sehingga aplikasi 100% berjalan tanpa internet dan data tetap tersimpan permanen.
+ * 2. Firebase Cloud Firestore bertugas menyinkronkan data ke cloud secara real-time
+ *    ketika perangkat online / pengguna masuk dengan akun Google.
+ */
+class FoodRepository(private val localDao: FoodRecordDao) {
 
     companion object {
         private const val TAG = "FoodRepository"
     }
 
-    private val inMemoryRecords = MutableStateFlow<List<FoodRecordEntity>>(emptyList())
+    private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val recentlyDeletedIds = ConcurrentHashMap.newKeySet<Long>()
+    private val activeListeners = ConcurrentHashMap<String, ListenerRegistration>()
 
     private val firestore: FirebaseFirestore? by lazy {
         try {
@@ -30,11 +44,11 @@ class FoodRepository {
                         .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
                         .build()
                 } catch (_: IllegalStateException) {
-                    // Settings sudah dikonfigurasi sebelumnya
+                    // Settings sudah pernah diinisialisasi
                 }
             }
         } catch (e: Throwable) {
-            Log.e(TAG, "Firestore tidak tersedia, menggunakan fallback lokal", e)
+            Log.w(TAG, "Firestore tidak tersedia, berjalan penuh pada SQLite lokal", e)
             null
         }
     }
@@ -42,143 +56,117 @@ class FoodRepository {
     private fun userRecordsCollection(db: FirebaseFirestore, userId: String) =
         db.collection("users").document(userId).collection("food_records")
 
-    fun getAllRecordsByUser(userId: String): Flow<List<FoodRecordEntity>> {
-        val db = firestore
-        if (db != null) {
-            return callbackFlow {
-                val listener = userRecordsCollection(db, userId)
-                    .orderBy("createdAt", Query.Direction.DESCENDING)
-                    .addSnapshotListener { snapshot, error ->
-                        if (error != null) {
-                            Log.e(TAG, "Gagal membaca data Firestore untuk user=$userId", error)
-                            return@addSnapshotListener
-                        }
-                        val records = snapshot?.documents?.mapNotNull { doc ->
-                            try {
-                                val id = doc.getLong("id") ?: doc.id.toLongOrNull() ?: return@mapNotNull null
-                                FoodRecordEntity(
-                                    id = id,
-                                    userId = doc.getString("userId") ?: userId,
-                                    date = doc.getString("date") ?: "",
-                                    mealTime = doc.getString("mealTime") ?: "SARAPAN",
-                                    foodName = doc.getString("foodName") ?: "",
-                                    foodGroup = doc.getString("foodGroup") ?: "KARBOHIDRAT",
-                                    portion = doc.getDouble("portion") ?: 1.0,
-                                    portionUnit = doc.getString("portionUnit") ?: "PORSI",
-                                    notes = doc.getString("notes") ?: "",
-                                    createdAt = doc.getLong("createdAt") ?: 0L
-                                )
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Gagal parse dokumen ${doc.id}", e)
-                                null
-                            }
-                        } ?: emptyList()
+    /** Memastikan listener sinkronisasi Cloud -> SQLite aktif untuk userId terkait. */
+    private fun ensureCloudSyncListener(userId: String) {
+        val db = firestore ?: return
+        if (activeListeners.containsKey(userId)) return
 
-                        inMemoryRecords.value = records
-                        trySend(records)
+        val registration = userRecordsCollection(db, userId)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Sinkronisasi Firestore tertunda (mode offline aktif) untuk user=$userId: ${error.message}")
+                    return@addSnapshotListener
+                }
+                val docs = snapshot?.documents ?: return@addSnapshotListener
+                val cloudRecords = docs.mapNotNull { doc ->
+                    try {
+                        val id = doc.getLong("id") ?: doc.id.toLongOrNull() ?: return@mapNotNull null
+                        if (id in recentlyDeletedIds) return@mapNotNull null
+                        FoodRecordEntity(
+                            id = id,
+                            userId = doc.getString("userId") ?: userId,
+                            date = doc.getString("date") ?: "",
+                            mealTime = doc.getString("mealTime") ?: "SARAPAN",
+                            foodName = doc.getString("foodName") ?: "",
+                            foodGroup = doc.getString("foodGroup") ?: "KARBOHIDRAT",
+                            portion = doc.getDouble("portion") ?: 1.0,
+                            portionUnit = doc.getString("portionUnit") ?: "PORSI",
+                            notes = doc.getString("notes") ?: "",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Gagal membaca dokumen cloud ${doc.id}", e)
+                        null
                     }
-                awaitClose { listener.remove() }
-            }
-        }
+                }
 
-        return inMemoryRecords.map { list -> list.filter { it.userId == userId } }
+                if (cloudRecords.isNotEmpty()) {
+                    syncScope.launch {
+                        val sqliteDao = localDao as? SqliteFoodRecordDao
+                        if (sqliteDao != null) {
+                            sqliteDao.upsertFromCloud(cloudRecords)
+                        } else {
+                            cloudRecords.forEach { localDao.insertRecord(it) }
+                        }
+                    }
+                }
+            }
+        activeListeners[userId] = registration
     }
 
-    fun getRecordsByDate(userId: String, date: String): Flow<List<FoodRecordEntity>> =
-        getAllRecordsByUser(userId).map { list -> list.filter { it.date == date } }
-
-    suspend fun getRecordById(id: Long, userId: String): FoodRecordEntity? {
-        inMemoryRecords.value.find { it.id == id && it.userId == userId }?.let { return it }
-
-        val db = firestore
-        if (db != null) {
-            return suspendCancellableCoroutine { cont ->
-                userRecordsCollection(db, userId)
-                    .document(id.toString())
-                    .get()
-                    .addOnSuccessListener { doc ->
-                        val entity = if (doc.exists()) {
-                            FoodRecordEntity(
-                                id = doc.getLong("id") ?: id,
-                                userId = doc.getString("userId") ?: userId,
-                                date = doc.getString("date") ?: "",
-                                mealTime = doc.getString("mealTime") ?: "SARAPAN",
-                                foodName = doc.getString("foodName") ?: "",
-                                foodGroup = doc.getString("foodGroup") ?: "KARBOHIDRAT",
-                                portion = doc.getDouble("portion") ?: 1.0,
-                                portionUnit = doc.getString("portionUnit") ?: "PORSI",
-                                notes = doc.getString("notes") ?: "",
-                                createdAt = doc.getLong("createdAt") ?: 0L
-                            )
-                        } else null
-                        if (cont.isActive) cont.resume(entity)
-                    }
-                    .addOnFailureListener { e ->
-                        Log.e(TAG, "Gagal mengambil dokumen $id", e)
-                        if (cont.isActive) cont.resume(null)
-                    }
-            }
+    fun getAllRecordsByUser(userId: String): Flow<List<FoodRecordEntity>> =
+        localDao.getAllRecordsByUser(userId).onStart {
+            ensureCloudSyncListener(userId)
         }
 
-        return null
+    fun getRecordsByDate(userId: String, date: String): Flow<List<FoodRecordEntity>> =
+        localDao.getRecordsByDate(userId, date).onStart {
+            ensureCloudSyncListener(userId)
+        }
+
+    suspend fun getRecordById(id: Long, userId: String): FoodRecordEntity? {
+        // 1. Baca langsung dari SQLite lokal terlebih dahulu (instan & offline)
+        localDao.getRecordById(id, userId)?.let { return it }
+
+        // 2. Fallback ke Firestore jika belum tersinkron ke lokal
+        val db = firestore ?: return null
+        return suspendCancellableCoroutine { cont ->
+            userRecordsCollection(db, userId)
+                .document(id.toString())
+                .get()
+                .addOnSuccessListener { doc ->
+                    val entity = if (doc.exists()) {
+                        FoodRecordEntity(
+                            id = doc.getLong("id") ?: id,
+                            userId = doc.getString("userId") ?: userId,
+                            date = doc.getString("date") ?: "",
+                            mealTime = doc.getString("mealTime") ?: "SARAPAN",
+                            foodName = doc.getString("foodName") ?: "",
+                            foodGroup = doc.getString("foodGroup") ?: "KARBOHIDRAT",
+                            portion = doc.getDouble("portion") ?: 1.0,
+                            portionUnit = doc.getString("portionUnit") ?: "PORSI",
+                            notes = doc.getString("notes") ?: "",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } else null
+                    if (cont.isActive) cont.resume(entity)
+                }
+                .addOnFailureListener {
+                    if (cont.isActive) cont.resume(null)
+                }
+        }
     }
 
     suspend fun insertRecord(record: FoodRecordEntity): Long {
         val newId = if (record.id > 0L) record.id else System.currentTimeMillis()
+        recentlyDeletedIds.remove(newId)
         val entity = record.copy(id = newId)
 
-        val db = firestore
-        if (db != null) {
-            val payload = hashMapOf(
-                "id" to entity.id,
-                "userId" to entity.userId,
-                "date" to entity.date,
-                "mealTime" to entity.mealTime,
-                "foodName" to entity.foodName,
-                "foodGroup" to entity.foodGroup,
-                "portion" to entity.portion,
-                "portionUnit" to entity.portionUnit,
-                "notes" to entity.notes,
-                "createdAt" to entity.createdAt
-            )
-            userRecordsCollection(db, entity.userId)
-                .document(entity.id.toString())
-                .set(payload)
-                .addOnFailureListener { e ->
-                    Log.e(TAG, "Gagal menyimpan catatan ke Firestore", e)
-                }
-            return newId
-        }
+        // 1. Simpan permanen ke SQLite lokal terlebih dahulu
+        val savedId = localDao.insertRecord(entity)
 
-        inMemoryRecords.value = listOf(entity) + inMemoryRecords.value
-        return newId
+        // 2. Sinkronkan ke Firebase Cloud Firestore di background
+        pushToCloud(entity.copy(id = savedId))
+        return savedId
     }
 
     suspend fun updateRecord(record: FoodRecordEntity) {
-        val db = firestore
-        if (db != null) {
-            val payload = hashMapOf(
-                "id" to record.id,
-                "userId" to record.userId,
-                "date" to record.date,
-                "mealTime" to record.mealTime,
-                "foodName" to record.foodName,
-                "foodGroup" to record.foodGroup,
-                "portion" to record.portion,
-                "portionUnit" to record.portionUnit,
-                "notes" to record.notes,
-                "createdAt" to record.createdAt
-            )
-            userRecordsCollection(db, record.userId)
-                .document(record.id.toString())
-                .set(payload)
-                .addOnFailureListener { e ->
-                    Log.e(TAG, "Gagal memperbarui catatan di Firestore", e)
-                }
-            return
-        }
+        // 1. Perbarui SQLite lokal terlebih dahulu
+        localDao.updateRecord(record)
 
-        inMemoryRecords.value = inMemoryRecords.value.map { if (it.id == record.id) record else it }
+        // 2. Sinkronkan pembaruan ke Firebase Cloud Firestore
+        pushToCloud(record)
     }
 
     suspend fun deleteRecord(record: FoodRecordEntity) {
@@ -186,17 +174,41 @@ class FoodRepository {
     }
 
     suspend fun deleteRecordById(id: Long, userId: String) {
-        val db = firestore
-        if (db != null) {
+        recentlyDeletedIds.add(id)
+
+        // 1. Hapus dari SQLite lokal terlebih dahulu
+        localDao.deleteRecordById(id, userId)
+
+        // 2. Hapus dari Firebase Cloud Firestore di background
+        firestore?.let { db ->
             userRecordsCollection(db, userId)
                 .document(id.toString())
                 .delete()
                 .addOnFailureListener { e ->
-                    Log.e(TAG, "Gagal menghapus catatan $id di Firestore", e)
+                    Log.w(TAG, "Hapus cloud tertunda untuk id=$id: ${e.message}")
                 }
-            return
         }
+    }
 
-        inMemoryRecords.value = inMemoryRecords.value.filterNot { it.id == id && it.userId == userId }
+    private fun pushToCloud(entity: FoodRecordEntity) {
+        val db = firestore ?: return
+        val payload = hashMapOf(
+            "id" to entity.id,
+            "userId" to entity.userId,
+            "date" to entity.date,
+            "mealTime" to entity.mealTime,
+            "foodName" to entity.foodName,
+            "foodGroup" to entity.foodGroup,
+            "portion" to entity.portion,
+            "portionUnit" to entity.portionUnit,
+            "notes" to entity.notes,
+            "createdAt" to entity.createdAt
+        )
+        userRecordsCollection(db, entity.userId)
+            .document(entity.id.toString())
+            .set(payload)
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Simpan cloud tertunda untuk id=${entity.id}: ${e.message}")
+            }
     }
 }

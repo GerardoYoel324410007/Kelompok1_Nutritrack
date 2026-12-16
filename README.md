@@ -1,210 +1,116 @@
-# 🌿 NutriTrack — Aplikasi Edukasi Gizi Seimbang & Keragaman Pangan
+# 🌿 NutriTrack — Aplikasi Edukasi Gizi Seimbang & Keragaman Pangan (Studi Kasus HT-01)
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue.svg)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-green.svg)](https://developer.android.com/jetpack/compose)
-[![Firebase Auth](https://img.shields.io/badge/Firebase-Authentication-FFCA28.svg)](https://firebase.google.com/docs/auth)
-[![Cloud Firestore](https://img.shields.io/badge/Cloud%20Firestore-25.1.1-orange.svg)](https://firebase.google.com/docs/firestore)
-[![Min SDK](https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-brightgreen.svg)](https://developer.android.com/about/versions/nougat)
+[![Navigation Compose](https://img.shields.io/badge/Navigation-Compose%202.8.5-3DDC84.svg)](https://developer.android.com/jetpack/compose/navigation)
+[![SQLite / Room DAO](https://img.shields.io/badge/Local%20DB-SQLite%20%2F%20Room%202.6.1-003B57.svg)](https://developer.android.com/training/data-storage/room)
+[![Firebase Sync](https://img.shields.io/badge/Cloud%20Sync-Firebase%20Auth%20%26%20Firestore-FFCA28.svg)](https://firebase.google.com/docs/firestore)
 
-**NutriTrack** adalah aplikasi Android berbasis **Jetpack Compose (Material3)**, **Firebase Authentication**, dan **Firebase Cloud Firestore** yang dirancang untuk mengedukasi masyarakat tentang pentingnya **keragaman gizi harian** dan **pola makan seimbang** berdasarkan panduan *"Isi Piringku"* dari Kementerian Kesehatan Republik Indonesia (Kemenkes RI).
+## 1. Identitas Aplikasi & Anggota Kelompok
 
-Aplikasi ini berfokus pada evaluasi **keragaman 5 kelompok pangan utama** (*Karbohidrat, Protein Hewani, Protein Nabati, Sayur-sayuran, dan Buah-buahan*) beserta takaran **Ukuran Rumah Tangga (URT)**, bukan sekadar menghitung kalori. Pengguna dapat secara mandiri mencatat, meninjau, dan merefleksikan pola makan harian mereka secara praktis.
-
----
-
-## 📌 1. Fitur Utama Aplikasi
-
-NutriTrack dibangun dengan arsitektur **MVVM**, navigasi Jetpack Compose, sinkronisasi cloud real-time (dengan *offline persistence*), serta **5 Layar Utama** dan **2 Bottom Sheet** bergaya desain *Organic Botanical Wellness*:
-
-### 📱 1. Beranda — Dashboard Gizi (`DashboardScreen`)
-- **Header Gradien Hijau (`#277D1D → #1F6817`) dengan Ornamen Botani**:
-  - Logo pill `"NutriTrack"`, sapaan personalisasi (`"Halo, <Nama>!"`), dan tanggal hari ini otomatis berformat Indonesia.
-  - Tombol bulat bantuan Panduan URT (`?`) dan avatar pengguna (membuka *Account Bottom Sheet*).
-- **Hero Card *"Isi Piringku"* (Overlapping Card)**:
-  - **Arc Gauge 5-Segmen** (`DiversityArcGauge`) bergradasi hijau (`#67D23B` / `#55B82C`) dengan celah segmen yang jelas dan skor `X / 5 Kelompok`.
-  - Pill status variasi gizi (`• Bervariasi` / `• Belum Bervariasi` / `• Lengkap`).
-  - 5 Badge Kelompok Pangan dengan **centang hijau otomatis** pada kelompok yang sudah tercatat hari ini.
-  - Kartu rekomendasi mint *"Lengkapi hari ini:"* dengan ilustrasi dan *FlowRow* chip kelompok pangan yang belum terpenuhi.
-- **Grid 3 Kartu Statistik Mint (`#EBF9E3`)**: Jumlah **Catatan**, kelompok **Tersering**, dan total **Porsi** harian.
-- **Waktu Makan Grid (4 Kartu)**: *Sarapan*, *Siang*, *Malam*, dan *Camilan* lengkap dengan jumlah pencatatan dan bar indikator aktif hijau.
-- **Grafik Tren 7 Hari (`WeeklyTrendChart`)**: Batang vertikal 7 hari dengan track mint, tooltip skor hari ini, dan pill streak (`🔥 X Hari Beruntun`).
-- **Banner Disclaimer Etis & Floating Bottom Bar (`NutriFloatingBottomBar`)**: Pill navigasi gelap (`#1E241C`) mengambang dengan tab aktif pill hijau (`#277D1D`) dan tombol FAB tambah (`+`) di tengah.
-
-### 📜 2. Riwayat Makan (`ConsumptionListScreen`)
-- **Header Gradien & Tombol *"Semua Tanggal"***: Menampilkan tanggal aktif serta toggle cepat melihat seluruh riwayat.
-- **Weekly Date Strip (`WeeklyDateStrip`)**: 7 kapsul hari terakhir yang sejajar rata; hari aktif berbentuk kapsul hijau (`#277D1D`) lebih tinggi dengan indikator titik putih.
-- **Pencarian & 2 Baris Filter**:
-  - Search bar berbentuk pill (*"Cari nama makanan..."*).
-  - Filter baris 1: `Semua (N)` + 5 kelompok pangan.
-  - Filter baris 2: 4 waktu makan (*Sarapan, Makan Siang, Makan Malam, Camilan*).
-- **Kartu Catatan Geser (`SwipeableMealCard`)**:
-  - Menampilkan ilustrasi 2D kelompok pangan, jam & waktu makan, badge mint kelompok pangan, nama makanan, serta porsi.
-  - **Swipe-to-Dismiss**: Geser ke kanan untuk **Ubah** atau geser ke kiri untuk **Hapus** (dengan dialog konfirmasi).
-- **Banner Jurnal Hari Ini**: Ringkasan jumlah catatan dan cakupan kelompok pangan pada daftar aktif.
-
-### 📝 3. Catat / Ubah Makanan (`ConsumptionFormScreen`)
-- **Top Bar Terang (`#F5F6F8`)**: Tombol kembali, judul dinamis (*Catat Makanan Baru* / *Ubah Catatan Makan*), dan tombol bantuan URT (`?`).
-- **Banner Hero *"Lengkapi Piringmu"***: Kartu mint dengan ilustrasi piring gizi seimbang.
-- **Input Terstruktur**:
-  - **Waktu Makan**: Pill tanggal + chip pilihan *Sarapan, Makan Siang, Makan Malam, Camilan*.
-  - **Nama Makanan \***: Kolom input + *Quick-Add Chips* kontekstual sesuai kelompok pangan yang dipilih.
-  - **Kelompok Pangan \***: 5 chip *FlowRow* dengan ikon aksen dan ikon centang saat terpilih.
-  - **Takaran Porsi \*** (`PortionStepperUrtBox`): Stepper pill (`-` / input angka + satuan / `+`), chip satuan URT (*Porsi Standar, Piring, Potong Sedang, Mangkok, Buah / Biji, Gram*), dan kotak panduan **URT Kemenkes** dinamis.
-  - **Catatan (Opsional)** & validasi input real-time.
-  - Tombol aksi bawah: **Reset** dan **+ Simpan Catatan** / **Simpan Perubahan**.
-
-### 🔎 4. Detail Konsumsi (`ConsumptionDetailScreen`)
-- **Header Gradien & Hero Card Menumpuk**: Tombol kembali, edit, hapus, serta kartu utama berilustrasi 2D, nama makanan, dan ringkasan porsi + waktu makan.
-- **Kartu URT Bergradien Mint** & **Grid Metrik 2×2** (*Tanggal, Waktu, Porsi, Jam*).
-- **Catatan Pengguna**, **Status 5 Kelompok Pangan**, **Kartu Edukasi Isi Piringku**, dan **Rekomendasi Pelengkap Hari Ini**.
-- **Tombol Aksi Bawah**: **Catat Lagi** (duplikasi cepat ke hari ini), **Hapus**, dan **Ubah**.
-
-### 🔐 5. Login & Bottom Sheets (`LoginScreen`, `AccountBottomSheet`, `UrtGuideBottomSheet`)
-- **LoginScreen**: Masuk menggunakan akun Google (*Credential Manager* + *Firebase Auth*) atau lanjutkan sebagai **Tamu (Mode Offline)**.
-- **AccountBottomSheet**: Menampilkan profil akun Google, status sesi, UID, dan tombol **Keluar (Logout)**.
-- **UrtGuideBottomSheet**: Panduan cepat takaran URT Kemenkes RI untuk seluruh 5 kelompok pangan.
+- **Nama Aplikasi:** NutriTrack
+- **Kode Studi Kasus:** Studi Kasus 1 | `HT-01` (*HealthTrack Mobile Suite — Tahap II*)
+- **Mata Kuliah / Kode:** Pemrograman Bergerak (`SSI3140`) — Semester 5 / 3 SKS
+- **Dosen Pengampu:** Muhammad Nurwegiono, S.Kom., M.Kom.
+- **Program Studi:** Sistem Informasi, Fakultas Teknologi dan Desain, Universitas Ma Chung (`2026`)
+- **Kelompok 1:**
+  1. **Gerardo Yoel Aprillo Gual** — `322410007`
+  2. **Aurelia Salsabilla Putri Krisna** — `322410019`
 
 ---
 
-## 🗄️ 2. Arsitektur Data & Persistensi (Firebase Firestore)
+## 2. Latar Belakang, Pengguna Sasaran, Tujuan & Batas Keselamatan
 
-Data catatan konsumsi disimpan di **Firebase Cloud Firestore** per akun pengguna dengan **offline disk persistence** (`PersistentCacheSettings`) aktif secara otomatis, sehingga data tetap tersimpan di perangkat saat offline dan tersinkronisasi real-time saat kembali online.
+### Latar Belakang
+Banyak masyarakat dan mahasiswa masih menilai kecukupan makan harian hanya dari rasa kenyang (dominasi karbohidrat), bukan dari **keragaman jenis pangan** sebagaimana dianjurkan pedoman *"Isi Piringku"* Kementerian Kesehatan RI (*Karbohidrat, Protein Hewani, Protein Nabati, Sayur-sayuran, dan Buah-buahan*). **NutriTrack** hadir sebagai aplikasi harian yang sederhana, visual, dan edukatif untuk mencatat konsumsi makanan menggunakan satuan praktis **Ukuran Rumah Tangga (URT)**.
 
-- **Struktur Koleksi Firestore:**
-  ```text
-  users/{userId}/food_records/{recordId}
-  ```
-- **Sinkronisasi Real-Time:** `FoodRepository` menggunakan `addSnapshotListener` yang dibungkus `callbackFlow` ke `StateFlow` di `NutriTrackViewModel`.
+### Pengguna Sasaran
+- Mahasiswa, pelajar, dan masyarakat umum yang ingin memantau variasi kelompok pangan harian secara mandiri tanpa kerumitan menghitung kalori klinis.
 
-### Model Data (`FoodRecordEntity.kt`)
-```kotlin
-data class FoodRecordEntity(
-    val id: Long = 0,
-    val userId: String,
-    val date: String,             // Format: "yyyy-MM-dd"
-    val mealTime: String,         // SARAPAN, MAKAN_SIANG, MAKAN_MALAM, CAMILAN
-    val foodName: String,         // Nama makanan
-    val foodGroup: String,        // KARBOHIDRAT, PROTEIN_HEWANI, PROTEIN_NABATI, SAYURAN, BUAH
-    val portion: Double,          // Nilai porsi (misal: 1.0, 1.5)
-    val portionUnit: String = "PORSI", // PORSI, PIRING, POTONG, MANGKOK, BUAH, GRAM
-    val notes: String = "",       // Catatan opsional
-    val createdAt: Long = System.currentTimeMillis()
-)
-```
+### Tujuan Aplikasi
+1. Membantu pengguna mencatat konsumsi makanan harian beserta waktu makan, kelompok pangan, takaran porsi URT, dan catatan pengolahan.
+2. Menyajikan evaluasi keragaman 5 kelompok pangan secara *real-time* melalui *Arc Gauge*, statistik ringkasan, dan rekomendasi kelompok pangan pelengkap.
+3. Menyimpan seluruh riwayat konsumsi secara **persisten di perangkat tanpa koneksi internet** (SQLite / Room DAO) dengan dukungan operasi CRUD penuh, pencarian, dan pemfilteran.
+
+### ⚠️ Batas Keselamatan & Etika Data
+> **Penting:** Seluruh indikator, pesan variasi gizi, dan panduan URT pada NutriTrack **hanya bersifat edukatif dan refleksi diri**, **bukan penilaian klinis status gizi, bukan diagnosis medis, dan tidak menggantikan konsultasi ahli gizi/tenaga kesehatan**. Seluruh data demonstrasi menggunakan **data simulasi** dan tidak menyimpan rekam medis nyata.
 
 ---
 
-## 🎨 3. Design System & Palet Warna
+## 3. Perubahan dari UTS menuju UAS
 
-Seluruh token warna didefinisikan terpusat pada [`Color.kt`](app/src/main/java/com/example/kelompok1_nutritrack/ui/theme/Color.kt) mengikuti sistem desain SVG:
+Aplikasi ini dikembangkan langsung dari baseline kode sumber UTS dengan peningkatan menyeluruh berikut:
 
-| Peran / Token | Kode Hex | Penggunaan |
+| Aspek | UTS — Tahap I (`v1.0-uts`) | UAS — Tahap II (`v2.0.0-uas`) |
 | :--- | :--- | :--- |
-| **`CanvasBg`** | `#F5F6F8` | Latar kanvas utama seluruh layar |
-| **`SurfaceWhite`** | `#FFFFFF` | Kartu utama *borderless* dengan *soft shadow* |
-| **`HighlightFill`** | `#EBF9E3` | Kartu mint, badge status, chip, dan kotak URT |
-| **`NeutralChip`** | `#F2F4F3` | Ikon non-aktif, tombol minus stepper, aksi edit swipe |
-| **`BrandGreen` → `BrandGreenDeep`** | `#277D1D` → `#1F6817` | Gradien header, tombol CTA utama, tab aktif, FAB |
-| **`BrandGreenText` / `BrandGreenInk`** | `#2D6A14` / `#1B5E12` | Teks & ikon hijau pekat di atas latar mint |
-| **`GaugeGreenLight` / `GaugeGreen`** | `#67D23B` / `#55B82C` | Segmen aktif *Arc Gauge* 5 kelompok pangan |
-| **`PrimaryInk` / `SecondaryText`** | `#1E241C` / `#666E64` | Teks utama, floating bottom bar, dan teks sekunder |
-| **`DestructiveRed` / `DestructiveWash`** | `#F04438` / `#FEE4E2` | Aksi hapus, tombol delete, dan pesan validasi error |
-| **5 Aksen Kelompok Pangan** | `#D97706` · `#EA580C` · `#65A30D` · `#059669` · `#DB2777` | Karbohidrat · Hewani · Nabati · Sayuran · Buah |
+| **Struktur Layar** | 1 layar monolitik (`NutriTrackScreen`) | **5 layar terhubung** (*Dashboard, Riwayat, Form Tambah/Ubah, Detail*, + *Login*) & 2 *Bottom Sheet* |
+| **Navigasi** | Belum menggunakan Navigation Compose | **Navigation Compose** (`NutriTrackNavGraph`) dengan argumen rute `recordId` & `NutriFloatingBottomBar` |
+| **Penyimpanan Data** | Sementara di RAM (`mutableStateListOf`, hilang saat ditutup) | **Persisten Offline-First di SQLite / Room DAO** (`nutritrack_local.db`, jalan 100% tanpa internet) + pengayaan sinkronisasi *Cloud Firestore* |
+| **Operasi Data** | Tambah & Tampil (+ Hapus sederhana) | **CRUD Lengkap:** Create, Read (Daftar & Detail by ID), Update (muat data lama + tombol Batal), Delete (dengan dialog konfirmasi & umpan balik *Toast*) |
+| **Formulir** | Hanya Form Tambah | **Form Tambah & Form Ubah** dengan *Quick-Add Chips*, 6 satuan URT, dan kotak panduan URT Kemenkes dinamis |
+| **Pencarian & Filter** | Belum tersedia | **Pencarian nama makanan** *real-time* + **filter kelompok pangan, waktu makan, dan tanggal** |
+| **Ringkasan Dashboard** | 3 angka dasar pada 1 kartu | **4 ringkasan wajib HT-01** (*Jumlah catatan, Kelompok berbeda `X/5`, Kelompok tersering, Jumlah per waktu makan*) + Grafik Tren 7 Hari |
+| **Pengujian Manual** | 8 skenario uji | **16 skenario pengujian manual wajib UAS** (`100% PASS`) |
 
 ---
 
-## 📁 4. Struktur Direktori Proyek
+## 4. Daftar Layar, Struktur Database (Room / SQLite), CRUD, Filter & Ringkasan
 
-```text
-app/src/main/
-├── java/com/example/kelompok1_nutritrack/
-│   ├── MainActivity.kt                       # Entry point & Compose host
-│   ├── data/
-│   │   ├── auth/
-│   │   │   └── GoogleAuthClient.kt           # Helper Firebase Auth & Sign-Out
-│   │   ├── local/
-│   │   │   └── FoodRecordEntity.kt           # Model data catatan makanan
-│   │   ├── model/
-│   │   │   └── NutritionReference.kt         # Enum FoodGroup, MealTime, PortionUnit & panduan URT
-│   │   └── repository/
-│   │       └── FoodRepository.kt             # CRUD & listener real-time Cloud Firestore
-│   ├── domain/
-│   │   └── NutriTrackLogic.kt                # Validasi input & kalkulasi metrik Dashboard
-│   └── ui/
-│       ├── components/                       # 10 komponen UI reusable
-│       │   ├── AccountBottomSheet.kt
-│       │   ├── Components.kt
-│       │   ├── DiversityArcGauge.kt
-│       │   ├── NutriDesign.kt                # Primitif desain (NutriCard, MintCard, GradientHeader, dll.)
-│       │   ├── NutriFloatingBottomBar.kt
-│       │   ├── PortionStepperUrtBox.kt
-│       │   ├── SwipeableMealCard.kt
-│       │   ├── UrtGuideBottomSheet.kt
-│       │   ├── WeeklyDateStrip.kt
-│       │   └── WeeklyTrendChart.kt
-│       ├── navigation/
-│       │   └── NutriTrackNavGraph.kt         # Routing Jetpack Compose Navigation
-│       ├── screens/                          # 5 layar utama
-│       │   ├── DashboardScreen.kt
-│       │   ├── ConsumptionListScreen.kt
-│       │   ├── ConsumptionFormScreen.kt
-│       │   ├── ConsumptionDetailScreen.kt
-│       │   └── LoginScreen.kt
-│       ├── theme/                            # Color.kt, Shape.kt, Theme.kt, Type.kt
-│       └── viewmodel/
-│           ├── AuthViewModel.kt              # State autentikasi pengguna
-│           └── NutriTrackViewModel.kt        # State catatan, filter & metrik dashboard
-└── res/
-    ├── drawable/                             # 27 ikon vektor & ilustrasi 2D aktif
-    └── drawable-nodpi/                       # 3 ilustrasi raster desain (hero, lengkapi, jurnal)
-```
+### 4.1 Daftar Layar Aplikasi
+1. **Beranda — Dashboard Gizi (`DashboardScreen`):** Menampilkan identitas aplikasi, *Arc Gauge* 5 kelompok pangan, rekomendasi pelengkap harian, 3 kartu metrik (*Catatan, Tersering, Total Porsi*), grid 4 *Waktu Makan*, grafik *Tren 7 Hari*, dan banner batas keselamatan.
+2. **Daftar / Riwayat Makan (`ConsumptionListScreen`):** Menampilkan `LazyColumn` catatan dari database, `StitchEmptyStateCard` saat kosong, strip 7 tanggal (`WeeklyDateStrip`), pencarian nama, filter kelompok pangan & waktu makan, serta gestur *Swipe-to-Dismiss* (kanan: Ubah, kiri: Hapus).
+3. **Form Tambah / Ubah Konsumsi (`ConsumptionFormScreen`):** Memuat input waktu makan, nama makanan (*wajib*), kelompok pangan (*wajib*), stepper porsi & satuan URT (*wajib, numerik `0.5–10.0`*), catatan opsional, validasi anti-*crash*, tombol **Reset / Batal**, dan **Simpan**. Saat mode ubah, seluruh data lama otomatis dimuat berdasarkan `recordId`.
+4. **Detail Konsumsi (`ConsumptionDetailScreen`):** Menampilkan seluruh atribut catatan sesuai ID, panduan URT, grid metrik 2×2, catatan pengguna, status 5 kelompok pangan, serta tombol **Catat Lagi**, **Ubah**, dan **Hapus** (dengan `AlertDialog` konfirmasi).
+5. **Login & Modal Edukasi (`LoginScreen`, `UrtGuideBottomSheet`, `AccountBottomSheet`):** Fitur pengayaan masuk akun Google / Mode Tamu Offline serta lembar panduan URT Kemenkes RI.
+
+### 4.2 Model Data & Struktur Database Lokal (`data/local/`)
+- **Entity (`@Entity`):** [`FoodRecordEntity.kt`](app/src/main/java/com/example/kelompok1_nutritrack/data/local/FoodRecordEntity.kt) (`tableName = "food_records"`, `@PrimaryKey(autoGenerate = true) val id: Long = 0`) menyimpan `id`, `userId`, `date`, `mealTime`, `foodName`, `foodGroup`, `portion`, `portionUnit`, `notes`, dan `createdAt`.
+- **DAO (`@Dao`):** [`FoodRecordDao.kt`](app/src/main/java/com/example/kelompok1_nutritrack/data/local/FoodRecordDao.kt) mendefinisikan `insertRecord`, `getAllRecordsByUser`, `getRecordsByDate`, `getRecordById`, `updateRecord`, `deleteRecord`, dan `deleteRecordById`.
+- **Database & Engine SQLite:** [`NutriTrackDatabase.kt`](app/src/main/java/com/example/kelompok1_nutritrack/data/local/NutriTrackDatabase.kt) & [`SqliteFoodRecordDao.kt`](app/src/main/java/com/example/kelompok1_nutritrack/data/local/SqliteFoodRecordDao.kt) menyimpan data secara permanen di `nutritrack_local.db` sebagai *Single Source of Truth* (100% berjalan tanpa internet), sementara [`FoodRepository.kt`](app/src/main/java/com/example/kelompok1_nutritrack/data/repository/FoodRepository.kt) menyediakan sinkronisasi opsional ke `Firebase Cloud Firestore` saat online.
+- Dokumentasi lengkap **Wireframe awal** ([`wireframe_nutritrack.jpg`](docs/diagrams/wireframe_nutritrack.jpg)), diagram Use Case, Class Diagram, dan Sitemap tersedia di [`docs/architecture.md`](docs/architecture.md).
+
+### 4.3 Fitur Pencarian, Filter & Ringkasan Dashboard (HT-01)
+- **Pencarian & Filter:** Pencarian *substring* nama makanan (*case-insensitive*), dikombinasikan secara reaktif (`combine` `StateFlow`) dengan filter 5 kelompok pangan, 4 waktu makan, dan tanggal konsumsi.
+- **Ringkasan Berbasis Database pada Dashboard:**
+  1. **Jumlah catatan** (`totalRecords`)
+  2. **Jumlah kelompok pangan berbeda** (`distinctGroupsCount` dari 5 kelompok + status variasi)
+  3. **Kelompok pangan yang paling sering dicatat** (`mostFrequentGroupLabel`)
+  4. **Jumlah catatan berdasarkan waktu makan** (`mealTimeCounts` untuk *Sarapan, Siang, Malam, Camilan*)
 
 ---
 
-## 🚀 5. Cara Menjalankan Aplikasi
+## 5. Tampilan Aplikasi (Screenshots)
 
-### Prasyarat Sistem
-- **Android Studio**: Versi terbaru yang mendukung AGP `9.3.3` & Kotlin `2.0.21`.
-- **JDK**: Java 11 / 21 (sesuai JBR Android Studio).
-- **Android SDK**: `compileSdk 37`, `minSdk 24` (Android 7.0 Nougat ke atas).
+| 1. Beranda (Dashboard) | 2. Form Tambah/Ubah | 3. Riwayat & Filter | 4. Detail Konsumsi | 5. Login / Mode Tamu |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Dashboard](docs/screenshots/01_beranda_dashboard.png) | ![Form](docs/screenshots/02_form_catat_makanan.png) | ![Riwayat](docs/screenshots/04_riwayat_makan.png) | ![Detail](docs/screenshots/03_detail_konsumsi.png) | ![Login](docs/screenshots/05_login_screen.png) |
 
-### Setup Firebase Console
-1. Pastikan file `app/google-services.json` dari proyek Firebase Anda sudah berada di folder `app/`.
-2. Di **Firebase Console**, aktifkan:
-   - **Authentication → Sign-in method → Google**
-   - **Firestore Database → Create database**
-3. Atur **Firestore Security Rules** agar pengguna dapat membaca dan menulis datanya sendiri:
-   ```javascript
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       match /users/{userId}/food_records/{recordId} {
-         allow read, write: if request.auth != null && request.auth.uid == userId;
-       }
-     }
-   }
-   ```
-   *(Jika ingin menguji Mode Tamu/`guest` saat pengembangan, sesuaikan aturan untuk `userId == "guest"`.)*
+---
 
-### Langkah Build & Run
-1. **Clone Repository:**
+## 6. Cara Menjalankan Aplikasi
+
+1. **Prasyarat:** Android Studio terbaru (mendukung AGP `9.3.3` & Kotlin `2.0.21`), JDK 11/21, perangkat/emulator Android minimal **API 24 (Android 7.0)**.
+2. **Clone Repository:**
    ```bash
    git clone https://github.com/GerardoYoel324410007/Kelompok1_Nutritrack.git
    ```
-2. **Buka di Android Studio** → pilih folder `Kelompok1_Nutritrack`.
-3. Jalankan **File → Sync Project with Gradle Files** hingga selesai.
-4. Pilih emulator atau perangkat Android, lalu tekan **Run `app`** (`Shift + F10`).
+3. **Buka di Android Studio** → pilih folder `Kelompok1_Nutritrack` → tunggu **Gradle Sync** selesai.
+4. **Jalankan Aplikasi:** Klik **Run `app`** (`Shift + F10`).
+   - Aplikasi **langsung dapat dijalankan tanpa koneksi internet** (seluruh data tersimpan otomatis di database SQLite lokal perangkat).
+   - Untuk membangun berkas APK pengumpulan: pilih **Build → Build App Bundle(s) / APK(s) → Build APK(s)**, lalu salin `app/build/outputs/apk/debug/app-debug.apk` menjadi `UAS_PemrogramanBergerak_HT-01_NutriTrack.apk`.
 
 ---
 
-## 📚 6. Dokumentasi Terkait
-- [Kasus Uji Manual (`docs/test-cases.md`)](docs/test-cases.md)
-- [Kontribusi Anggota (`CONTRIBUTIONS.md`)](CONTRIBUTIONS.md)
-- [Catatan Penggunaan AI (`AI_USAGE.md`)](AI_USAGE.md)
-- [Panduan Presentasi (`PRESENTATION.md`)](PRESENTATION.md)
+## 7. Ringkasan Hasil Pengujian, Kontribusi & Keterbatasan Aplikasi
 
----
+### Hasil Pengujian Manual
+Telah dilakukan pengujian terhadap **16 skenario wajib UAS** (`TC-01` s.d. `TC-16`) mencakup *empty state*, CRUD lengkap, penolakan input tidak valid tanpa *crash*, pencarian/filter, akurasi 4 ringkasan dashboard, serta persistensi saat aplikasi ditutup & dibuka ulang dalam mode pesawat — seluruhnya berstatus **`16/16 PASS (100%)`**. Tabel lengkap tersedia di [`docs/test-cases.md`](docs/test-cases.md).
 
-👥 **Dikembangkan oleh Kelompok 1 NutriTrack**:
-- Gerardo Yoel (`322410007@student.machung.ac.id`)
-- Tim Kelompok 1 NutriTrack
+### Kontribusi Anggota & Dokumen Proyek
+- **Gerardo Yoel Aprillo Gual (`322410007`)** — Database SQLite/Room DAO, Repository Hybrid, ViewModel, Form Tambah/Ubah, & Validasi (`50%`).
+- **Aurelia Salsabilla Putri Krisna (`322410019`)** — Sistem Tema Compose M3, Dashboard, Riwayat, Detail Konsumsi, & Pengujian 16 Skenario (`50%`).
+- Rincian lengkap: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) · [`CHANGELOG.md`](CHANGELOG.md) · [`AI_USAGE.md`](AI_USAGE.md) · [`PRESENTATION.md`](PRESENTATION.md) · [`docs/architecture.md`](docs/architecture.md).
+
+### Keterbatasan Aplikasi
+1. Aplikasi mengevaluasi keragaman kelompok pangan dan porsi URT secara edukatif, sehingga tidak menghitung total kilokalori (kkal) atau mikronutrien klinis secara spesifik per gram bahan mentah.
+2. Sinkronisasi lintas perangkat melalui Cloud Firestore memerlukan koneksi internet dan login akun Google, sedangkan pada Mode Tamu (`guest`) / offline data tersimpan lokal pada perangkat masing-masing.

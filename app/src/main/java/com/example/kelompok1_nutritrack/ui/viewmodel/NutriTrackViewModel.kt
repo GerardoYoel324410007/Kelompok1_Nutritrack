@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kelompok1_nutritrack.data.local.FoodRecordEntity
+import com.example.kelompok1_nutritrack.data.local.NutriTrackDatabase
 import com.example.kelompok1_nutritrack.data.repository.FoodRepository
 import com.example.kelompok1_nutritrack.domain.DashboardMetrics
 import com.example.kelompok1_nutritrack.domain.NutriTrackLogic
@@ -38,7 +39,8 @@ class NutriTrackViewModel(application: Application) : AndroidViewModel(applicati
     val selectedFoodGroupFilter: StateFlow<String?> = _selectedFoodGroupFilter.asStateFlow()
 
     init {
-        repository = FoodRepository()
+        val activeDao = NutriTrackDatabase.getActiveDao(application)
+        repository = FoodRepository(activeDao)
     }
 
     fun setUserId(userId: String) {

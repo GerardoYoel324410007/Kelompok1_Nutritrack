@@ -1,5 +1,6 @@
 package com.example.kelompok1_nutritrack.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +49,7 @@ fun ConsumptionDetailScreen(
     onNavigateToEdit: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var record by remember { mutableStateOf<FoodRecordEntity?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -489,6 +492,7 @@ fun ConsumptionDetailScreen(
                                         portionUnit = currentRecord.portionUnit,
                                         notes = currentRecord.notes
                                     )
+                                    Toast.makeText(context, "Catatan berhasil diduplikasi ke hari ini", Toast.LENGTH_SHORT).show()
                                     onNavigateBack()
                                 }
                                 .padding(horizontal = 16.dp),
@@ -564,6 +568,7 @@ fun ConsumptionDetailScreen(
                 TextButton(
                     onClick = {
                         nutriTrackViewModel.deleteRecord(currentRecord)
+                        Toast.makeText(context, "Catatan '${currentRecord.foodName}' dihapus", Toast.LENGTH_SHORT).show()
                         showDeleteDialog = false
                         onNavigateBack()
                     }

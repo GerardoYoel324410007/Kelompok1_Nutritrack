@@ -1,5 +1,6 @@
 package com.example.kelompok1_nutritrack.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +47,7 @@ fun ConsumptionListScreen(
     onNavigateToDashboard: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val records by nutriTrackViewModel.filteredFoodRecords.collectAsState()
     val searchQuery by nutriTrackViewModel.searchQuery.collectAsState()
     val selectedDate by nutriTrackViewModel.selectedDate.collectAsState()
@@ -352,7 +355,10 @@ fun ConsumptionListScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        recordToDelete?.let { nutriTrackViewModel.deleteRecord(it) }
+                        recordToDelete?.let {
+                            nutriTrackViewModel.deleteRecord(it)
+                            Toast.makeText(context, "Catatan '${it.foodName}' dihapus", Toast.LENGTH_SHORT).show()
+                        }
                         recordToDelete = null
                     }
                 ) {

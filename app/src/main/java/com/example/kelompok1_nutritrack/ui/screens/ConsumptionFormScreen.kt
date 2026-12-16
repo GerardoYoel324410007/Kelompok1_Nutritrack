@@ -1,5 +1,6 @@
 package com.example.kelompok1_nutritrack.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,7 @@ fun ConsumptionFormScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var existingRecord by remember { mutableStateOf<FoodRecordEntity?>(null) }
     var showUrtGuideSheet by remember { mutableStateOf(false) }
@@ -454,11 +457,13 @@ fun ConsumptionFormScreen(
                             .softShadow(CircleShape, 6.dp, 0.08f)
                             .clip(CircleShape)
                             .background(SurfaceWhite)
-                            .clickable { resetForm() },
+                            .clickable {
+                                if (isEditMode) onNavigateBack() else resetForm()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Reset",
+                            text = if (isEditMode) "Batal" else "Reset",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
                             color = PrimaryInk
@@ -492,6 +497,7 @@ fun ConsumptionFormScreen(
                                             notes = notesInput.trim()
                                         )
                                         nutriTrackViewModel.updateRecord(updatedEntity)
+                                        Toast.makeText(context, "Perubahan catatan berhasil disimpan", Toast.LENGTH_SHORT).show()
                                     } else {
                                         nutriTrackViewModel.insertRecord(
                                             foodName = foodNameInput.trim(),
@@ -502,6 +508,7 @@ fun ConsumptionFormScreen(
                                             notes = notesInput.trim(),
                                             date = selectedDate
                                         )
+                                        Toast.makeText(context, "Catatan makanan berhasil disimpan", Toast.LENGTH_SHORT).show()
                                     }
                                     onNavigateBack()
                                 }
